@@ -87,6 +87,24 @@ component, marked `aria-hidden`.
 - How a surface behaves on narrow, short or touch windows is a product decision. When
   the current behaviour does not settle it, ask before building.
 
+## Browser state
+
+A browser may discard state it holds for the page, without warning and without any size
+change. Code must not assume otherwise:
+
+- **Canvas pixels and drawing state can be lost.** iOS Safari wipes canvases in tabs left
+  in the background; the transform, fill and alpha reset with them. A canvas that animates
+  sets its transform on every frame, not once per resize. A canvas drawn once repaints
+  when `onSurfaceMaybeLost` in
+  [src/lib/canvas/surface-loss.ts](../src/lib/canvas/surface-loss.ts) says it may have
+  lost its surface. A new canvas does both.
+- **Time does not pass evenly.** A background tab's timers and animation frames stop or
+  slow. Work out elapsed time from a clock (`Date.now()`, the frame timestamp) and clamp
+  large steps, rather than counting ticks.
+- **A page can come back without loading again,** from the back/forward cache or a
+  restored tab. Anything set up on load that the visitor can see must still be right
+  when the page is shown again (`pageshow`, `visibilitychange`).
+
 ## Images and media
 
 - Raster images go through `next/image`, never a raw `<img>`, with `alt` text. Use WebP

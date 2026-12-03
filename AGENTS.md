@@ -143,6 +143,24 @@ explicit. Avoid speculative infrastructure for unapproved future features.
 - Include restructuring necessary for a sound implementation. Raise broader cleanup
   separately when it materially expands scope.
 
+### Assumptions about the browser
+
+Code here runs in browsers we do not control, on devices we do not own. Treat anything a
+browser holds for us as something it may take away or change without telling us, unless
+its documented guarantees say otherwise.
+
+- Before relying on browser state lasting (canvas pixels and drawing state, timers,
+  storage, viewport sizes, fonts, a page staying open), check what the platform
+  guarantees, not what usually happens on one machine. If it is not guaranteed, design
+  for it being lost: re-apply it where it is used, or restore it when the page may have
+  lost it.
+- Write the assumption down beside the code that makes it, with what happens if it turns
+  out false.
+- Verify the bad case on purpose, not only the normal one: simulate the loss, the
+  interruption or the late event, and check the page recovers. The specific rules found
+  so far are in [docs/conventions.md](docs/conventions.md#browser-state); the
+  procedures are in [docs/verification.md](docs/verification.md#background-and-restore).
+
 ### Production readiness
 
 The agent owns implementation readiness and technical housekeeping. Before presenting a

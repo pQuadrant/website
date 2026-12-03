@@ -136,6 +136,8 @@ applies:
   keeps animating (it stops only under reduced motion). Count draws per canvas rather
   than frames for the whole page.
 
+- **Background and restore:** see [background and restore](#background-and-restore).
+
 To compare pixels, first control time and randomness: the globe rotates continuously
 and the entrance runs on the page clock. Either control animation time (for example
 the DevTools `Animation` domain or virtual time), compare only deterministic layers
@@ -145,6 +147,27 @@ is a diagnostic, not a substitute for checking the full composition.
 
 Report what was verified at runtime separately from static checks, and say plainly what
 was not verified.
+
+## Background and restore
+
+Any change to a canvas, an animation, a timer or anything set up on load is checked
+against the page losing state while unseen ([browser state](conventions.md#browser-state)).
+A real long-idle iPhone tab cannot be reproduced on demand, so simulate it in headless
+Chrome at a phone size with a device pixel ratio of 3:
+
+1. Load a production build and let the entrance finish.
+2. Wipe every canvas as iOS Safari does: `canvas.getContext("2d").reset()` on each,
+   which clears pixels and drawing state without changing size.
+3. Read each canvas's lit-pixel bounding box with `getImageData`. The globe must be back
+   to its pre-wipe box within a few frames.
+4. Fire `document.dispatchEvent(new Event("visibilitychange"))` and check the stars and
+   the ambient light are back.
+5. Repeat with reduced motion on, where the globe is painted once rather than every
+   frame.
+
+Run the same steps against `main` when changing this behaviour: the old code must show
+the fault (the globe at two-thirds size in the top-left corner, the stars gone), or the
+harness is not testing anything.
 
 ## Measuring tone and contrast
 

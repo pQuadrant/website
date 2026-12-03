@@ -26,6 +26,12 @@ that calls `resize()`, and calls `destroy()` on unmount.
   resolves to its backing store). Backing store capped at `MAX_PIXEL_RATIO` 1.5.
 - Colours live only in CSS tokens; the engine holds no colour values. Renaming or
   removing those tokens is not caught by any check: the globe would read empty strings.
+- **The canvas may be wiped without resizing** (iOS Safari, long-backgrounded tabs).
+  `render` sets the transform every frame, so the running loop recovers on its next
+  frame; under reduced motion the single static frame is repainted through
+  `onSurfaceMaybeLost` ([browser state](../docs/conventions.md#browser-state)). Setting
+  the transform only in `measure` drew the globe at two-thirds size in the top-left
+  corner after such a wipe.
 
 ## Engine modules
 
@@ -40,8 +46,11 @@ that calls `resize()`, and calls `destroy()` on unmount.
 
 Boundaries, as the `globe.ts` header states them: no React, nothing imported from
 `src/components/`, no colour values, state separated from drawing. The engine reads the
-DOM in two ways: the canvas and motion preference, and the corner boxes through
-`chromeClearance` ([motif radius](#motif-radius)).
+DOM in three ways: the canvas and motion preference, the corner boxes through
+`chromeClearance` ([motif radius](#motif-radius)), and the page being shown again
+through `onSurfaceMaybeLost` in
+[src/lib/canvas/surface-loss.ts](../src/lib/canvas/surface-loss.ts), which the
+starfield also uses.
 
 Performance techniques: typed arrays allocated once, no per-point
 allocation in the loop, about 24 fills per frame through opacity bucketing
