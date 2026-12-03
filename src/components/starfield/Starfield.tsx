@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { onSurfaceMaybeLost } from "@/lib/canvas/surface-loss";
 import { motifRadius } from "@/lib/globe/projection";
 import { chromeClearance } from "@/lib/stage/chrome-clearance";
 import type { StageMode } from "@/lib/stage/mode";
@@ -215,6 +216,19 @@ export function Starfield({ mode }: StarfieldProps) {
 
     draw();
 
+    // Drawn once per size, so a canvas the browser has wiped stays wiped
+    // until told: forget what was drawn and draw it again. See
+    // `surface-loss.ts`.
+    const stopWatchingSurface = onSurfaceMaybeLost(
+      [homeAmbientCanvas, marketAmbientCanvas, starsCanvas],
+      () => {
+        drawnWidth = 0;
+        drawnHeight = 0;
+        drawnClear = "";
+        draw();
+      },
+    );
+
     const observer = new ResizeObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(draw, RESIZE_DEBOUNCE_MS);
@@ -227,6 +241,7 @@ export function Starfield({ mode }: StarfieldProps) {
 
     return () => {
       observer.disconnect();
+      stopWatchingSurface();
       clearTimeout(timer);
       // Both halves matter: a fast refresh in development runs this cleanup and
       // then the effect again, and a response that outlived it would leave a

@@ -4,8 +4,9 @@
  *
  * It contains no React, imports nothing from `src/components/`, holds no colour
  * value, and reads nothing from the DOM other than the canvas itself, the
- * visitor's motion preference, and the corner regions `chromeClearance`
- * measures for the radius. Everything else arrives through the handle
+ * visitor's motion preference, the corner regions `chromeClearance`
+ * measures for the radius, and the page being shown again
+ * (`surface-loss.ts`). Everything else arrives through the handle
  * returned by `createGlobe`. See Engine modules in `codebase-map/globe.md`.
  *
  * This file owns the lifecycle only: the frame clock, the motion preference,
@@ -32,6 +33,7 @@ import {
   project,
 } from "@/lib/globe/projection";
 import { advance, createGlobeState, snap } from "@/lib/globe/state";
+import { onSurfaceMaybeLost } from "@/lib/canvas/surface-loss";
 import { chromeClearance } from "@/lib/stage/chrome-clearance";
 
 /**
@@ -111,6 +113,7 @@ export function createGlobe(
       : null;
 
   let animationFrame = 0;
+  let ratio = 1;
   let running = false;
   let lastFrameTime = 0;
   let destroyed = false;
@@ -118,7 +121,7 @@ export function createGlobe(
   function measure(): void {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
 
     view.width = width;
     view.height = height;
@@ -147,12 +150,15 @@ export function createGlobe(
 
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-
-    // Draw in CSS pixels; the backing store scale is the context's problem.
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
   function render(): void {
+    // Draw in CSS pixels; the backing store scale is the context's problem.
+    // Set on every frame, not once per resize: the browser may reset a
+    // canvas's state without resizing it (see `surface-loss.ts`), and a
+    // reset transform draws the globe at 1/ratio of its size in the top-left
+    // corner until something sets it again.
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
     project(points, entrance, state, view, frame);
     paint(context, frame, colours, view, state);
   }
@@ -203,20 +209,27 @@ export function createGlobe(
 
   reducedMotion.addEventListener("change", applyMotionPreference);
 
+  function resize(): void {
+    if (destroyed) return;
+    measure();
+    // The loop repaints on its own; the static frame has to be asked.
+    if (!running) render();
+  }
+
+  // The running loop recovers on its next frame by itself; the static frame
+  // under reduced motion is painted once and needs telling.
+  const stopWatchingSurface = onSurfaceMaybeLost([canvas], resize);
+
   measure();
   applyMotionPreference();
 
   return {
-    resize() {
-      if (destroyed) return;
-      measure();
-      // The loop repaints on its own; the static frame has to be asked.
-      if (!running) render();
-    },
+    resize,
     destroy() {
       if (destroyed) return;
       destroyed = true;
       stopLoop();
+      stopWatchingSurface();
       reducedMotion.removeEventListener("change", applyMotionPreference);
     },
   };

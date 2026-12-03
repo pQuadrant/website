@@ -25,7 +25,11 @@ Its single `draw` function:
    response.
 
 It reruns 150ms (`RESIZE_DEBOUNCE_MS`) after the canvas or any `data-star-clear`
-element changes size. The field is regenerated, never scaled, so resizing the window may
+element changes size, and at once, forgetting what it last drew, whenever
+`onSurfaceMaybeLost` reports the canvases may have been wiped (the page shown again, or
+a browser restoring a context): the field is drawn once, so a wiped canvas otherwise
+stays empty ([browser state](../docs/conventions.md#browser-state)). That is an event
+listener, not a loop, so the starfield still runs nothing at rest. The field is regenerated, never scaled, so resizing the window may
 show a different arrangement; type changing size alone moves only the stars near it
 ([field generation](#field-generation)).
 
